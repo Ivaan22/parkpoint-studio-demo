@@ -16,7 +16,7 @@ function App(){
  useEffect(()=>{if(modal){previous.current=document.activeElement;dialog.current?.showModal()}else if(dialog.current?.open){dialog.current.close();previous.current?.focus()}},[modal]);
  useEffect(()=>{if(!notice)return;const id=setTimeout(()=>N(''),3500);return()=>clearTimeout(id)},[notice]);
  function update(p){set(old=>({...old,...p}))}
- function go(v){V(v);E('');window.scrollTo({top:0});if(window.matchMedia('(min-width:960px)').matches){const el=document.getElementById('pane-'+v);el?.focus({preventScroll:true});el?.animate([{outline:'2px solid #9aacac'},{outline:'2px solid transparent'}],{duration:450})}}
+ function go(v){V(v);E('');window.scrollTo({top:0});requestAnimationFrame(()=>document.getElementById('pane-'+v)?.focus({preventScroll:true}))}
  function enter(){if(!plan)return;if(!valid(s.plate)){E('Usa una patente como BBCC12 o AB1234.');document.getElementById('plate')?.focus();return}update({stage:'active'});go('map');N('Patente reconocida. Estadía iniciada.')}
  function settle(){if(!active)return;update({stage:'paid'});go('map');N('Pago aprobado. Puedes salir.')}
  function leave(){if(!paid)return;set(old=>({...old,stage:'done',receipts:[{id:Date.now(),plate:old.plate,spot:old.spot,mins:old.mins,total,perk:old.perk},...old.receipts]}));go('pay')}
@@ -30,7 +30,7 @@ function App(){
  <section tabIndex="-1" id="pane-time" className={panel('time')} aria-label="Preparar estadía">
  {top('Mi vehículo','car',()=>M('vehicle'),'Ver vehículo')}{heading('Tiempo de','estadía')}
  <div className="timeContext"><Icon name="time" size={15}/> Duración de muestra</div><Dial value={s.mins} disabled={!plan} onChange={mins=>update({mins})}/>
- <div className="timeBottom"><div className="plateLine"><label htmlFor="plate">Patente</label><input id="plate" value={s.plate} disabled={!plan} onChange={e=>{update({plate:e.target.value.toUpperCase().replace(/[. -]/g,'').slice(0,6)});E('')}} maxLength={6} autoCapitalize="characters" spellCheck="false" aria-invalid={!!error}/></div>{error&&<p role="alert" className="err">{error}</p>}
+ <div className="timeBottom">{plan&&<button className="sheetRow" onClick={()=>go('map')}>← Cambiar plaza</button>}<div className="plateLine"><label htmlFor="plate">Patente</label><input id="plate" value={s.plate} disabled={!plan} onChange={e=>{update({plate:e.target.value.toUpperCase().replace(/[. -]/g,'').slice(0,6)});E('')}} maxLength={6} autoCapitalize="characters" spellCheck="false" aria-invalid={!!error}/></div>{error&&<p role="alert" className="err">{error}</p>}
  <div className="summaryline"><span>Tarifa de muestra</span><b>$20 / min</b></div>
  <Action onClick={plan?enter:()=>go('map')}>{plan?'Simular entrada':'Ver mi plaza'}</Action></div>
  </section>
