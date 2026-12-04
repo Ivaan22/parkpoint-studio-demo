@@ -9,7 +9,7 @@ function restore(){try{const s=JSON.parse(localStorage.getItem(key));if(s&&['pla
 const cash=n=>'$'+new Intl.NumberFormat('de-DE').format(n), duration=n=>(n>=60?Math.floor(n/60)+' h':'')+(n%60?(n>=60?' ':'')+n%60+' min':''),valid=p=>/^(?:[A-Z]{4}\d{2}|[A-Z]{2}\d{4})$/.test(p);
 function Action({children,onClick,disabled=false,light=false}){return <button className={'action '+(light?'light':'')} onClick={onClick} disabled={disabled}><span>{children}</span><Icon name="arrow"/></button>}
 function App(){
- const [s,set]=useState(restore),[view,V]=useState(()=>restore().stage==='done'?'pay':'map'),[modal,M]=useState(''),[error,E]=useState(''),[notice,N]=useState('');
+ const [s,set]=useState(restore),[view,V]=useState('welcome'),[modal,M]=useState(''),[error,E]=useState(''),[notice,N]=useState('');
  const dialog=useRef(null), previous=useRef(null);
  const plan=s.stage==='plan',active=s.stage==='active',paid=s.stage==='paid',done=s.stage==='done',base=s.mins*20,total=Math.round(base*(s.perk?.8:1));
  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(s))}catch{}},[s]);
@@ -20,19 +20,24 @@ function App(){
  function enter(){if(!plan)return;if(!valid(s.plate)){E('Usa una patente como BBCC12 o AB1234.');document.getElementById('plate')?.focus();return}update({stage:'active'});go('map');N('Patente reconocida. Estadía iniciada.')}
  function settle(){if(!active)return;update({stage:'paid'});go('map');N('Pago aprobado. Puedes salir.')}
  function leave(){if(!paid)return;set(old=>({...old,stage:'done',receipts:[{id:Date.now(),plate:old.plate,spot:old.spot,mins:old.mins,total,perk:old.perk},...old.receipts]}));go('pay')}
- function reset(){set(old=>({...fresh(),receipts:old.receipts}));M('');go('map')}
+ function reset(){set(old=>({...fresh(),receipts:old.receipts}));M('');go('welcome')}
+ function start(){set(old=>({...fresh(),plate:'',receipts:old.receipts}));M('');go('vehicle')}
+ function register(){if(!valid(s.plate)){E('Usa BBCC12 o AB1234.');return}go('time')}
  const panel=(v)=>'pane '+v+(view===v?' current':'');
  const top=(name,icon,action,label)=> <div className="paneTop"><span><i className="miniDot"/>{name}</span><button className="square" aria-label={label} onClick={action}><Icon name={icon}/></button></div>;
  const heading=(a,b)=><h1>{a}<br/><em>{b}</em></h1>;
  const receipt=s.receipts[0];
  return <div className="studio"><header className="mast"><img src="./parkpoint.png" alt="ParkPoint"/><div className="mastRight"><span className="sim"><i/>Demo interactiva</span><button onClick={()=>M('menu')} aria-label="Abrir menú"><Icon name="menu"/></button></div></header>
  <main className="screens">
+ <section id="pane-welcome" tabIndex="-1" className={panel('welcome')}>{top('ParkPoint · Chile','pin',()=>M('lot'),'Información del recinto')}{heading('Estaciona','sin ticket.')}<div className="introArt"><Car/></div><div className="timeBottom"><h2>Providencia Norte</h2><p>Prueba el recorrido desde el registro de tu vehículo hasta la salida del estacionamiento.</p><Action onClick={start}>Comenzar recorrido</Action>{!plan&&<button className="sheetRow" onClick={()=>go(done?'pay':'map')}>{done?'Ver último comprobante':'Continuar estadía anterior'}</button>}</div></section>
+ <section id="pane-vehicle" tabIndex="-1" className={panel('vehicle')}>{top('Mi vehículo','car',()=>M('vehicle'),'Ayuda de patente')}{heading('Registra','tu patente.')}<div className="introArt"><Car tone="bronze"/></div><form className="timeBottom" onSubmit={e=>{e.preventDefault();register()}}><label htmlFor="plate">Patente del vehículo</label><input className="plateInput" id="plate" placeholder="BBCC12" value={s.plate} maxLength={6} autoCapitalize="characters" autoComplete="off" onChange={e=>{update({plate:e.target.value.toUpperCase().replace(/[. -]/g,'')});E('')}}/><p>Para la demo puedes usar BBCC12.</p>{error&&<p className="err" role="alert">{error}</p>}<button className="action">Registrar y continuar <Icon name="arrow"/></button></form></section>
+ <section id="pane-entry" tabIndex="-1" className={panel('entry')}>{top('Acceso norte','layers',()=>M('lot'),'Información del acceso')}{heading('Lectura de','entrada.')}<div className="scanPlate">{s.plate}</div><div className="timeBottom"><h2>Frente a la barrera</h2><p>Simula la lectura de tu patente para abrir la estadía en la plaza {s.spot}. Tiempo de muestra: {duration(s.mins)}.</p><button className="sheetRow" onClick={()=>go('map')}>← Cambiar plaza</button><Action onClick={enter}>Simular lectura de entrada</Action></div></section>
  <section tabIndex="-1" id="pane-time" className={panel('time')} aria-label="Preparar estadía">
  {top('Mi vehículo','car',()=>M('vehicle'),'Ver vehículo')}{heading('Tiempo de','estadía')}
  <div className="timeContext"><Icon name="time" size={15}/> Duración de muestra</div><Dial value={s.mins} disabled={!plan} onChange={mins=>update({mins})}/>
- <div className="timeBottom">{plan&&<button className="sheetRow" onClick={()=>go('map')}>← Cambiar plaza</button>}<div className="plateLine"><label htmlFor="plate">Patente</label><input id="plate" value={s.plate} disabled={!plan} onChange={e=>{update({plate:e.target.value.toUpperCase().replace(/[. -]/g,'').slice(0,6)});E('')}} maxLength={6} autoCapitalize="characters" spellCheck="false" aria-invalid={!!error}/></div>{error&&<p role="alert" className="err">{error}</p>}
+ <div className="timeBottom"><button className="sheetRow" onClick={()=>go('vehicle')}>← Editar patente · {s.plate}</button>
  <div className="summaryline"><span>Tarifa de muestra</span><b>$20 / min</b></div>
- <Action onClick={plan?enter:()=>go('map')}>{plan?'Simular entrada':'Ver mi plaza'}</Action></div>
+ <Action onClick={()=>go('map')}>Elegir plaza</Action></div>
  </section>
  <section tabIndex="-1" id="pane-map" className={panel('map')} aria-label="Plano del estacionamiento">
  {top('Providencia Norte','layers',()=>M('lot'),'Información del recinto')}
@@ -40,8 +45,8 @@ function App(){
  <div className="floorLabel">PISO −1 <i/> SECTOR B</div>
  <div className="lot"><div className="floorEdge"/><div className="way">↓</div><div className="bays">{spots.map((spot,i)=>{const busy=!!occupied[spot],chosen=spot===s.spot;
  return <button key={spot} aria-label={'Plaza '+spot+(busy?' ocupada':chosen?' seleccionada':' disponible')} aria-pressed={chosen} disabled={busy||!plan} onClick={()=>update({spot})} className={'bay bay'+i+(chosen?' chosen':'')+(busy?' occupied':'')}>{busy||chosen&&active||chosen&&paid?<Car tone={busy?occupied[spot]:'night'} flip={i>=3}/>:null}{!busy&&<span>{chosen&&<Icon name="check" size={16}/>} {spot}</span>}</button>})}</div><div className="laneArrow">⟶</div></div>
- <div className="mapBottom"><div className="plazaInfo"><div><small>{plan?'PLAZA ELEGIDA':paid?'PAGO APROBADO':done?'ÚLTIMA PLAZA':'ESTADÍA ACTIVA'}</small><strong>{s.spot}</strong></div><div className="mapMeta"><Icon name={plan?'layers':'time'} size={15}/>{plan?'Piso −1':duration(s.mins)}</div></div>
- <Action light onClick={()=>plan?go('time'):active?go('pay'):paid?leave():go('pay')}>{plan?'Preparar ingreso':active?'Revisar pago':paid?'Simular salida':'Ver comprobante'}</Action></div>
+ <div className="mapBottom">{plan&&<button className="backlink" onClick={()=>go('time')}>← Ajustar duración</button>}<div className="plazaInfo"><div><small>{plan?'PLAZA ELEGIDA':paid?'PAGO APROBADO':done?'ÚLTIMA PLAZA':'ESTADÍA ACTIVA'}</small><strong>{s.spot}</strong></div><div className="mapMeta"><Icon name={plan?'layers':'time'} size={15}/>{plan?'Piso −1':duration(s.mins)}</div></div>
+ <Action light onClick={()=>plan?go('entry'):active?go('pay'):paid?leave():go('pay')}>{plan?'Confirmar plaza':active?'Revisar pago':paid?'Simular salida':'Ver comprobante'}</Action></div>
  </section>
  <section tabIndex="-1" id="pane-pay" className={panel('pay')} aria-label="Pago y comprobante">
  {top('Mi billetera','receipt',()=>M('history'),'Abrir historial')}{heading(done?'Tu':paid?'Pago':'Detalle',done?'comprobante.':paid?'aprobado.':'del pago.')}
